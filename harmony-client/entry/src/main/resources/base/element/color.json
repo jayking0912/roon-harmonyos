@@ -1,0 +1,20 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#0F1117"
+    },
+    {
+      "name": "page_bg",
+      "value": "#11141C"
+    },
+    {
+      "name": "card_bg",
+      "value": "#1B202C"
+    },
+    {
+      "name": "accent",
+      "value": "#7B9DFF"
+    }
+  ]
+}

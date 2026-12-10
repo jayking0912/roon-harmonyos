@@ -1,0 +1,11 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Roon Harmony controller and local playback module",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "liboh_roon_audio.so": "file:./src/main/cpp/types/liboh_roon_audio"
+  }
+}

@@ -1,0 +1,50 @@
+# ---- Build / IDE / dependency artifacts ----
+build/
+.hvigor/
+.test/
+.preview/
+.idea/
+.cxx/
+oh_modules/
+node_modules/
+*.hap
+*.hnp
+*.app
+entry/.preview/
+entry/.test/
+entry/build/
+
+# ---- Gateway build / runtime data ----
+gateway/bin/
+gateway/dist/
+gateway/data/
+target/
+__pycache__/
+*.pyc
+*.log
+
+# ---- Local-only reference material (not published) ----
+# Roon Mobile is proprietary; do not redistribute the APK or extraction notes.
+RoonMobile_*.apk
+*.apk
+apk_extract/
+PLAN.md
+docs/01-apk-reverse-analysis.md
+docs/02-protocol-and-gateway.md
+
+# ---- Secrets, signing material & local configuration ----
+.env
+.env.*
+*.local.json
+*.local.yaml
+*.p12
+*.cer
+*.pem
+*.key
+*.jks
+*.keystore
+local.properties
+
+# ---- OS noise ----
+.DS_Store
+Thumbs.db

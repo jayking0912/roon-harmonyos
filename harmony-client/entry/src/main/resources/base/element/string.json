@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Roon Harmony controller and local playback module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Roon remote and OHAudio player ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Roon Harmony"
+    }
+  ]
+}

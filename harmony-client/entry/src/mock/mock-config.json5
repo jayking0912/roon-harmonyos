@@ -1,0 +1,5 @@
+{
+  "liboh_roon_audio.so": {
+    "source": "src/mock/LibohRoonAudio.mock.ets"
+  }
+}

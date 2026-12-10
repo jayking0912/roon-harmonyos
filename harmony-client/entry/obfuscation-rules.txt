@@ -1,0 +1,1 @@
+# Obfuscation disabled by default in entry/build-profile.json5

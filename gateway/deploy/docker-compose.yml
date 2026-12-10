@@ -1,0 +1,23 @@
+services:
+  roon-ohos-gateway:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: roon-ohos-gateway
+    network_mode: host # Required for LAN SOOD discovery & direct Core access
+    restart: unless-stopped
+    environment:
+      ROON_OHOS_LISTEN: ":9400"
+      # Optional: leave empty for SOOD auto-discovery
+      ROON_CORE_HOST: ""
+      ROON_HTTP_PORT: "9100"
+      ROON_SLIM_PORT: "3483"
+      ROON_AUDIO_SOURCE: "slimproto"
+      ROON_PLAYER_NAME: "HarmonyOS Gateway"
+      ROON_DEFAULT_CODEC: "opus"
+      ROON_OPUS_BITRATE: "256000"
+      ROON_DATA_DIR: "/app/data"
+      # Set a strong fixed secret in production:
+      # ROON_OHOS_TOKEN: "replace-with-random-token"
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,6 @@
+{
+  "name": "liboh_roon_audio.so",
+  "types": "./Index.d.ts",
+  "version": "1.0.0",
+  "description": "HarmonyOS OHAudio and ROHA frame decoding engine for Roon"
+}
