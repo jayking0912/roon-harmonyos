@@ -444,6 +444,44 @@ struct Index {
     }
   }
 
+  /**
+   * Roon browse lists mix containers (action_type=list) with media actions such as
+   * "Play Album" or a single track (action_type=play). The old flow browsed every item
+   * and only switched tabs, which made album/track taps look like a no-op.
+   */
+  private isPlayAction(item: BrowseItem): boolean {
+    if (item.actionType === 'play') {
+      return true;
+    }
+    const action = item.action.toLowerCase();
+    return action.startsWith('play') || action === 'play now';
+  }
+
+  private async playBrowseAction(hierarchy: string, item: BrowseItem): Promise<void> {
+    if (!this.gateway) {
+      return;
+    }
+    await this.gateway.playBrowseItem(hierarchy, item.itemKey, this.selectedZoneId);
+    this.browseError = '';
+    this.activeTab = 'playing';
+  }
+
+  private applyLocalVolume(outputId: string, val: number): void {
+    let changed = false;
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      for (let j = 0; j < z.outputs.length; j++) {
+        if (z.outputs[j].outputId === outputId) {
+          z.outputs[j].volume.value = val;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      this.zones = this.zones.slice();
+    }
+  }
+
   private async handleBrowseItem(item: BrowseItem, inputText: string): Promise<void> {
     if (!this.gateway) {
       return;
@@ -451,12 +489,18 @@ struct Index {
     this.browseLoading = true;
     this.browseError = '';
     try {
+      if (this.isPlayAction(item)) {
+        await this.playBrowseAction(this.browseBase(), item);
+        return;
+      }
       const page = await this.gateway.browseLibrary(
         this.browseBase(), this.selectedZoneId, item.itemKey, false, 0, inputText);
       if (page.action === 'list') {
         this.browsePage = page;
       } else {
-        this.activeTab = 'playing';
+        // Leaf tracks sometimes omit action_type; a non-list response means the item
+        // answers to the play action rather than opening a child list.
+        await this.playBrowseAction(this.browseBase(), item);
       }
     } catch (_err) {
       this.browseError = tr(this.appLang, 'no_results');
@@ -545,6 +589,15 @@ struct Index {
     if (item.hasInputPrompt || !this.gateway) {
       return;
     }
+    if (this.isPlayAction(item)) {
+      this.browseLoading = true;
+      this.playBrowseAction('browse', item)
+        .catch(() => {})
+        .finally(() => {
+          this.browseLoading = false;
+        });
+      return;
+    }
     this.activeTab = 'library';
     this.browseHierarchy = 'browse';
     this.browseLoading = true;
@@ -553,7 +606,7 @@ struct Index {
         if (page.action === 'list') {
           this.browsePage = page;
         } else {
-          this.activeTab = 'playing';
+          this.playBrowseAction('browse', item).catch(() => {});
         }
       })
       .catch(() => {})
@@ -694,6 +747,7 @@ struct Index {
           onVolumeChange: (val: number) => {
             const z = this.getSelectedZone();
             if (z && z.outputs.length > 0 && this.gateway) {
+              this.applyLocalVolume(z.outputs[0].outputId, val);
               this.gateway.setZoneVolume(z.outputs[0].outputId, val).catch(() => {});
             }
           },
@@ -856,6 +910,7 @@ struct Index {
               onVolumeChange: (val: number) => {
                 const z = this.getSelectedZone();
                 if (z && z.outputs.length > 0 && this.gateway) {
+                  this.applyLocalVolume(z.outputs[0].outputId, val);
                   this.gateway.setZoneVolume(z.outputs[0].outputId, val).catch(() => {});
                 }
               },
@@ -924,6 +979,7 @@ struct Index {
             this.showZoneSheet = false;
           },
           onVolumeChange: (outputId: string, val: number) => {
+            this.applyLocalVolume(outputId, val);
             if (this.gateway) {
               this.gateway.setZoneVolume(outputId, val).catch(() => {});
             }
