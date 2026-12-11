@@ -73,3 +73,8 @@ export function isLocalPlaybackZone(zone: RoonZone): boolean {
   }
   return false;
 }
+
+/** True when the zone reports the generic "System Output" device name. */
+export function isSystemOutputZone(zone: RoonZone): boolean {
+  return pickDeviceName(zone).toLowerCase().indexOf('system output') >= 0;
+}

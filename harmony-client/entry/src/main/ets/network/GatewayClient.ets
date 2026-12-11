@@ -290,6 +290,10 @@ export class GatewayClient {
     await this.moo.playBrowseItem(hierarchy, itemKey, zoneOrOutputId);
   }
 
+  async transferZone(fromZoneOrOutputId: string, toZoneOrOutputId: string): Promise<void> {
+    await this.moo.transferZone(fromZoneOrOutputId, toZoneOrOutputId);
+  }
+
   async browseLibrary(
     hierarchy: string,
     zoneOrOutputId: string,

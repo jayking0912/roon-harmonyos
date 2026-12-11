@@ -24,6 +24,7 @@ import {
   SoodCoreInfo
 } from '../model/Types';
 import { tr } from '../model/I18n';
+import { isLocalPlaybackZone, isSystemOutputZone, pickDeviceName } from '../model/DeviceInfo';
 import {
   ROON_ACCENT,
   ROON_BG,
@@ -94,6 +95,7 @@ struct Index {
   private seekTimerId: number = -1;
   private lastZoneSeek: number = -1;
   private lastTrackKey: string = '';
+  private preferLocalZoneDone: boolean = false;
 
   aboutToAppear(): void {
     AppStorage.setOrCreate('appLang', 'zh');
@@ -191,6 +193,11 @@ struct Index {
         this.selectedZoneId = list[0].zoneId;
         this.profileStore.setSelectedZoneId(this.selectedZoneId);
       }
+      if (list.length > 0 && !this.preferLocalZoneDone) {
+        this.preferLocalZoneIfNeeded();
+        // The Slimproto player can register a moment after the Core's zones; retry until seen.
+        this.preferLocalZoneDone = this.findLocalZone() !== null;
+      }
       const activeZ = this.getSelectedZone();
       if (activeZ && activeZ.zoneId !== this.subscribedQueueZoneId) {
         this.refreshQueueForZone(activeZ.zoneId);
@@ -254,13 +261,9 @@ struct Index {
     return false;
   }
 
-  private getSelectedDeviceName(): string {
-    const z = this.getSelectedZone();
-    if (z === null) {
-      return '';
-    }
-    if (z.outputs.length > 0) {
-      const output = z.outputs[0];
+  private zoneRawDeviceName(zone: RoonZone): string {
+    if (zone.outputs.length > 0) {
+      const output = zone.outputs[0];
       if (output.sourceControls.length > 0 && output.sourceControls[0].displayName.length > 0) {
         return output.sourceControls[0].displayName;
       }
@@ -268,7 +271,57 @@ struct Index {
         return output.displayName;
       }
     }
-    return z.displayName;
+    return zone.displayName;
+  }
+
+  /**
+   * The mobile APK embeds a RAAT endpoint, so its System Output belongs to the phone.
+   * Our local endpoint is the gateway's Slimproto zone (RoonOHOSGateway); present it as
+   * the phone's System Output and keep the Core host's output clearly separated.
+   */
+  private zoneDisplayName(zone: RoonZone): string {
+    if (isLocalPlaybackZone(zone)) {
+      return this.appLang === 'zh' ? 'System Output · 本机' : 'System Output · This phone';
+    }
+    if (isSystemOutputZone(zone)) {
+      return this.appLang === 'zh' ? 'System Output · Core 主机' : 'System Output · Core host';
+    }
+    return this.zoneRawDeviceName(zone);
+  }
+
+  private getSelectedDeviceName(): string {
+    const z = this.getSelectedZone();
+    return z === null ? '' : this.zoneDisplayName(z);
+  }
+
+  private getSelectedRawDeviceName(): string {
+    const z = this.getSelectedZone();
+    return z === null ? '' : this.zoneRawDeviceName(z);
+  }
+
+  private findLocalZone(): RoonZone | null {
+    for (let i = 0; i < this.zones.length; i++) {
+      if (isLocalPlaybackZone(this.zones[i])) {
+        return this.zones[i];
+      }
+    }
+    return null;
+  }
+
+  private preferLocalZoneIfNeeded(): void {
+    if (!this.activeProfile.enableLocalPlayback) {
+      return;
+    }
+    const local = this.findLocalZone();
+    if (local === null) {
+      return;
+    }
+    const current = this.getSelectedZone();
+    if (current === null || (!isLocalPlaybackZone(current) && isSystemOutputZone(current))) {
+      this.selectedZoneId = local.zoneId;
+      this.profileStore.setSelectedZoneId(local.zoneId);
+      this.refreshQueueForZone(local.zoneId);
+    }
   }
 
   private getSelectedOutputLabel(): string {
@@ -347,9 +400,42 @@ struct Index {
     await this.gateway.playBrowseItem(hierarchy, itemKey, this.selectedZoneId);
   }
 
+  private shouldRedirectToLocal(zone: RoonZone): boolean {
+    return this.activeProfile.enableLocalPlayback &&
+      this.telemetry.routeType === 'wan' &&
+      isSystemOutputZone(zone) &&
+      !isLocalPlaybackZone(zone) &&
+      this.findLocalZone() !== null;
+  }
+
+  private async redirectToLocalAndControl(zone: RoonZone, action: TransportControlAction): Promise<void> {
+    if (!this.gateway) {
+      return;
+    }
+    const local = this.findLocalZone();
+    if (local === null) {
+      await this.gateway.controlZone(zone.zoneId, action);
+      return;
+    }
+    try {
+      await this.gateway.transferZone(zone.zoneId, local.zoneId);
+      this.selectedZoneId = local.zoneId;
+      this.profileStore.setSelectedZoneId(local.zoneId);
+      this.refreshQueueForZone(local.zoneId);
+      await this.gateway.controlZone(local.zoneId, action);
+    } catch (_err) {
+      await this.gateway.controlZone(zone.zoneId, action);
+    }
+  }
+
   private dispatchControl(action: TransportControlAction): void {
     const z = this.getSelectedZone();
     if (!z || !this.gateway) {
+      return;
+    }
+    if (this.shouldRedirectToLocal(z) &&
+      (action === 'play' || (action === 'playpause' && z.state !== 'playing'))) {
+      this.redirectToLocalAndControl(z, action).catch(() => {});
       return;
     }
     this.gateway.controlZone(z.zoneId, action).catch(() => {});
@@ -781,7 +867,7 @@ struct Index {
 
           Button() {
             Row({ space: 6 }) {
-              DeviceIcon({ deviceName: this.getSelectedDeviceName(), iconSize: 20, plain: true })
+              DeviceIcon({ deviceName: this.getSelectedRawDeviceName(), iconSize: 20, plain: true })
               Text(this.getSelectedOutputLabel())
                 .fontSize(12)
                 .fontFamily(ROON_FONT_MEDIUM)

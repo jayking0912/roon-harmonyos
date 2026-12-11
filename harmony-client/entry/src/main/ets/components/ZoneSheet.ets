@@ -1,6 +1,6 @@
 import { RoonZone, ZoneOutput } from '../model/Types';
 import { tr } from '../model/I18n';
-import { isLocalPlaybackZone, pickDeviceName } from '../model/DeviceInfo';
+import { isLocalPlaybackZone, isSystemOutputZone, pickDeviceName } from '../model/DeviceInfo';
 import {
   ROON_ACCENT,
   ROON_ACCENT_SOFT,
@@ -37,6 +37,16 @@ export struct ZoneSheet {
       return np.oneLine;
     }
     return tr(this.lang, 'idle');
+  }
+
+  private zoneLabel(zone: RoonZone): string {
+    if (isLocalPlaybackZone(zone)) {
+      return this.lang === 'zh' ? 'System Output · 本机' : 'System Output · This phone';
+    }
+    if (isSystemOutputZone(zone)) {
+      return this.lang === 'zh' ? 'System Output · Core 主机' : 'System Output · Core host';
+    }
+    return pickDeviceName(zone);
   }
 
   build() {
@@ -85,7 +95,7 @@ export struct ZoneSheet {
 
                   Column({ space: 3 }) {
                     Row({ space: 6 }) {
-                      Text(pickDeviceName(zone))
+                      Text(this.zoneLabel(zone))
                         .fontSize(16)
                         .fontFamily(ROON_FONT_MEDIUM)
                         .fontColor(zone.zoneId === this.selectedZoneId ? ROON_ACCENT : ROON_TEXT)

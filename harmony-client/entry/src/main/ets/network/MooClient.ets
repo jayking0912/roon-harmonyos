@@ -256,6 +256,14 @@ export class MooClient {
     });
   }
 
+  async transferZone(fromZoneOrOutputId: string, toZoneOrOutputId: string): Promise<void> {
+    const body = JSON.stringify({
+      'from_zone_or_output_id': fromZoneOrOutputId,
+      'to_zone_or_output_id': toZoneOrOutputId
+    });
+    await this.requestSingle('com.roonlabs.transport:2/transfer_zone', body);
+  }
+
   async playBrowseItem(hierarchy: string, itemKey: string, zoneOrOutputId: string): Promise<void> {
     const body = JSON.stringify({
       'hierarchy': hierarchy,
