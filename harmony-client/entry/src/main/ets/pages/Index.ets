@@ -193,6 +193,7 @@ struct Index {
         this.selectedZoneId = list[0].zoneId;
         this.profileStore.setSelectedZoneId(this.selectedZoneId);
       }
+      this.normalizeSelectedZone();
       if (list.length > 0 && !this.preferLocalZoneDone) {
         this.preferLocalZoneIfNeeded();
         // The Slimproto player can register a moment after the Core's zones; retry until seen.
@@ -306,6 +307,39 @@ struct Index {
       }
     }
     return null;
+  }
+
+  /**
+   * A phone should only offer its own System Output. The Core host's System Output is a
+   * different zone (the Mac's speakers); hide it from the selector when a local gateway
+   * zone is available, matching the original mobile app's per-device view.
+   */
+  private isHiddenZone(zone: RoonZone): boolean {
+    return this.findLocalZone() !== null &&
+      !isLocalPlaybackZone(zone) &&
+      isSystemOutputZone(zone);
+  }
+
+  private getVisibleZones(): RoonZone[] {
+    const visible: RoonZone[] = [];
+    for (let i = 0; i < this.zones.length; i++) {
+      if (!this.isHiddenZone(this.zones[i])) {
+        visible.push(this.zones[i]);
+      }
+    }
+    return visible;
+  }
+
+  private normalizeSelectedZone(): void {
+    const current = this.getSelectedZone();
+    if (current !== null && this.isHiddenZone(current)) {
+      const local = this.findLocalZone();
+      if (local !== null) {
+        this.selectedZoneId = local.zoneId;
+        this.profileStore.setSelectedZoneId(local.zoneId);
+        this.refreshQueueForZone(local.zoneId);
+      }
+    }
   }
 
   private preferLocalZoneIfNeeded(): void {
@@ -1056,7 +1090,7 @@ struct Index {
 
       if (this.showZoneSheet) {
         ZoneSheet({
-          zones: this.zones,
+          zones: this.getVisibleZones(),
           selectedZoneId: this.selectedZoneId,
           onSelectZone: (zid: string) => {
             this.selectedZoneId = zid;
