@@ -226,6 +226,22 @@ void AudioEngine::HandleFrame(const RohaFrame& frame) {
         EnsureCodec(RohaCodec::OPUS_PKT, 48000, frame.channels, &frame.payload);
         return;
     }
+    if (frame.codec == RohaCodec::FLAC && frame.payload.size() >= 4 &&
+        frame.payload[0] == 'f' && frame.payload[1] == 'L' &&
+        frame.payload[2] == 'a' && frame.payload[3] == 'C') {
+        // The gateway prefixes the FLAC stream with its fLaC/STREAMINFO header and sends
+        // it as the first payload. It is codec extradata, not an audio frame; feed it to
+        // the decoder as CSD or OH_AudioCodec never starts (result: silent playback).
+        std::lock_guard<std::mutex> lock(stateMu_);
+        sampleRate_ = frame.sampleRate > 0 ? frame.sampleRate : 44100;
+        channels_ = frame.channels;
+        bits_ = 16;
+        ring_.Configure(sampleRate_, channels_, 16);
+        EnsureRenderer(sampleRate_, channels_, 16);
+        EnsureCodec(RohaCodec::FLAC, sampleRate_, channels_, &frame.payload);
+        return;
+    }
+
     if (frame.codec == RohaCodec::OPUS_PKT || frame.codec == RohaCodec::FLAC) {
         std::lock_guard<std::mutex> lock(stateMu_);
         if (frame.sampleRate != sampleRate_ || frame.channels != channels_) {
